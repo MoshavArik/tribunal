@@ -1,0 +1,9 @@
+# Netlify configuration. The site build and the functions arrive in later sessions
+# (see docs/build-plan.md); until then there is nothing to publish.
+
+[build]
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
