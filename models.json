@@ -1,0 +1,14 @@
+{
+  "stage": 1,
+  "note": "Stage 1: one model for all 7 roles. Stage 2 and later: several distinct models. Record every change in WORKLOG.md.",
+  "default": "REPLACE_WITH_ONE_OPENROUTER_MODEL_ID",
+  "roles": {
+    "jon-snow": null,
+    "tyrion-lannister": null,
+    "daenerys-targaryen": null,
+    "grey-worm": null,
+    "judge-a-duty-and-right": null,
+    "judge-b-harm-and-liberty": null,
+    "judge-c-power-and-responsibility": null
+  }
+}
