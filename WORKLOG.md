@@ -45,5 +45,9 @@ failed, and which commit holds it. Written at the time of the work.
 - It needs 2 to 3 minutes per answer, so the function runs in the background and saves the result.
 - Tested for real with Tyrion: the full argument was saved in the database, cost 0.
 - Found: in another test, Grey Worm's argument mixed up his own bias with Jon's. To check in the full runs.
-- Not tested yet: running on Netlify.
-- Next: Netlify, then session 3.
+- First Netlify deploy failed: there was no website folder to publish. Added a simple start page in `site/`.
+- The site was private at first; I made it public: https://arik-tribunal.netlify.app
+- Tested on the live site with Daenerys: answer in 91 seconds, saved in the database, cost 0.
+- Found: Daenerys changed a heading to "Strongest point against me". Session 3 must handle this.
+- Each deploy costs 15 of the 300 free Netlify credits a month, so I push once per session.
+- Next: session 3, the full trial with the judges.

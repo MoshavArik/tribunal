@@ -53,11 +53,12 @@ and shows 3 separate verdicts side by side. Read `docs/framing.md` first, then `
 
 Session 1 done (2026-12-28): TypeScript, Vitest, `netlify.toml` and a GitHub Actions workflow that runs
 `npm test`. Three gates live in `gates/`, each a function with a test file next to it: `charge-sheet-sync`,
-`prompts-versioned`, `no-secrets`. No application code yet; `netlify.toml` publishes `dist`, which nothing
-builds so far.
+`prompts-versioned`, `no-secrets`. `netlify.toml` publishes the plain files in `site/`.
 
 Session 2 (2026-12-29): `netlify/functions/run-agent.ts` runs one advocate; its parts are in `netlify/lib/`.
 Database tables are in `supabase/schema.sql`, run by hand in the Supabase SQL editor. Judges are refused until
-session 3, and nothing creates a run yet. Not done yet: Netlify link.
+session 3, and nothing creates a run yet. Live at https://arik-tribunal.netlify.app, where one advocate call was
+tested. Each deploy costs 15 of 300 free Netlify credits a month, so push once per session, and put
+`[skip netlify]` in the message of a push that changes only documents.
 Next: session 3 in `docs/build-plan.md`.
 Update this section at the end of every session.

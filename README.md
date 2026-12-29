@@ -6,7 +6,7 @@ The Tribunal puts case TRB-JS-001 (was Jon Snow justified in killing Daenerys Ta
 Game of Thrones) before a panel of 7 agents: 4 advocates and 3 judges. It returns a protocol of 3 separate,
 reasoned verdicts, shown side by side and never merged, and a budget of the tokens and cost of the run.
 
-- Live application: _add the address after the first deploy_
+- Live application: https://arik-tribunal.netlify.app
 - Stack: Netlify (site and functions), Supabase (run history), OpenRouter (models)
 
 ## Where things are
