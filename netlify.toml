@@ -1,8 +1,7 @@
-# Netlify configuration. The site build and the functions arrive in later sessions
-# (see docs/build-plan.md); until then there is nothing to publish.
+# Netlify configuration. The pages in site/ are plain files, so there is no build command.
 
 [build]
-  publish = "dist"
+  publish = "site"
 
 [functions]
   directory = "netlify/functions"
