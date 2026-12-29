@@ -36,3 +36,14 @@ failed, and which commit holds it. Written at the time of the work.
   site in `dist/` is scanned although git ignores it, because the browser receives it.
 - Next: OpenRouter key and model ID in `models.json`, Netlify site, then session 2.
 - Commit: the second commit of the repository.
+
+## 2026-12-29: session 2, one agent call
+
+- Set up OpenRouter (free models only) and Supabase, and created the database tables.
+- Claude Code added the function that runs one advocate, and a gate that allows only free models.
+- Most free models I tried were overloaded or failed. `nvidia/nemotron-3.5-lightning:free` worked, so we use it.
+- It needs 2 to 3 minutes per answer, so the function runs in the background and saves the result.
+- Tested for real with Tyrion: the full argument was saved in the database, cost 0.
+- Found: in another test, Grey Worm's argument mixed up his own bias with Jon's. To check in the full runs.
+- Not tested yet: running on Netlify.
+- Next: Netlify, then session 3.
