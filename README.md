@@ -18,6 +18,8 @@ reasoned verdicts, shown side by side and never merged, and a budget of the toke
 | `spec/protocol.md` | Trial sequence, isolation rules, protocol and budget formats, gates |
 | `prompts/` | The 7 versioned agent prompts and their changelog |
 | `gates/` | Verification gates and their tests, run by `npm test` and in CI |
+| `netlify/` | Server functions, and the code they use in `netlify/lib/` |
+| `supabase/schema.sql` | Database tables for runs and calls |
 | `models.json` | Which model drives each role |
 | `runs/` | Protocol and budget files of complete runs |
 | `CLAUDE.md` | Context file for the coding agent |

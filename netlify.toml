@@ -7,3 +7,5 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+  # Files the functions read at run time.
+  included_files = ["prompts/**/*.md", "spec/charge-sheet.json", "models.json"]

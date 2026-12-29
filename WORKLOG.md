@@ -7,7 +7,7 @@ failed, and which commit holds it. Written at the time of the work.
 
 - Earlier local work on the Tribunal was lost before it was pushed to GitHub. Nothing from it is in this
   repository. This repository starts today, and its history shows only work done from today on.
-- Read the asset pack (v1.0), the project rules on theagentic.work, and the lecturer's emails.
+- Read the asset pack (v1.0) and the project rules on theagentic.work.
 - Added the framing document, the charge sheet as a specification (stable IDs F1 to F8, Q1 to Q6, R1 to R5),
   the protocol specification, version 1 of the 7 agent prompts, the build plan, and the context file.
 - Drafted with Claude; reviewed by me before committing.

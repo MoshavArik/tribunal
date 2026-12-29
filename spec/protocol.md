@@ -66,6 +66,7 @@ Run by `npm test` and in CI. No gate, no merge.
 | `format` | An output lacks one of its 5 sections, or a Closing is over 120 words |
 | `citations` (CS-4) | An advocate point or judge reason cites no fact ID, or cites one that does not exist |
 | `budget-sums` | Totals differ from the sum of the calls, or a call in the protocol has no budget line |
+| `free-models` | `models.json` names a model without `:free`, or an ID that can point to different models over time |
 | `no-secrets` | A key pattern appears in the repository or in the built site |
 
 Each gate has a test that feeds it a broken example and checks that it fails. A gate that cannot fail proves nothing.

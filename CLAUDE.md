@@ -28,6 +28,9 @@ and shows 3 separate verdicts side by side. Read `docs/framing.md` first, then `
 
 - The browser drives the trial: one function call per agent, so no request runs long. Advocates in
   parallel, then judges in parallel.
+- `run-agent` is a Netlify background function: free models that reason need minutes, and an ordinary function
+  stops after 60 seconds. It stores its result in Supabase, and the browser reads it from there.
+- Only free models (IDs ending in `:free`), so nothing is ever charged. The gate `free-models` checks this.
 - Starting a run needs `RUN_PASSCODE`. Reading protocols is public.
 - Protocol and budget are built from stored outputs with no model call.
 
@@ -51,6 +54,10 @@ and shows 3 separate verdicts side by side. Read `docs/framing.md` first, then `
 Session 1 done (2026-12-28): TypeScript, Vitest, `netlify.toml` and a GitHub Actions workflow that runs
 `npm test`. Three gates live in `gates/`, each a function with a test file next to it: `charge-sheet-sync`,
 `prompts-versioned`, `no-secrets`. No application code yet; `netlify.toml` publishes `dist`, which nothing
-builds so far. Not done yet: OpenRouter model in `models.json`, Netlify link.
-Next: session 2 in `docs/build-plan.md`.
+builds so far.
+
+Session 2 (2026-12-29): `netlify/functions/run-agent.ts` runs one advocate; its parts are in `netlify/lib/`.
+Database tables are in `supabase/schema.sql`, run by hand in the Supabase SQL editor. Judges are refused until
+session 3, and nothing creates a run yet. Not done yet: Netlify link.
+Next: session 3 in `docs/build-plan.md`.
 Update this section at the end of every session.
