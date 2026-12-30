@@ -18,6 +18,7 @@ describe("reading an agent's output", () => {
   it.each([
     ["1. **Position**: x"], ["**1. Position**: x"], ["## Position\nx"], ["## 1. Position\n\nx"],
     ["**Position:** x"], ["Position: x"], ["**Position**  \nx"],
+    ["**1.** **Position**: x"], ["**1. Position (my side)**: x"],
   ])("reads the heading form %j", (heading) => {
     const text = advocate.replace("**1. Position**: Jon states a position.", heading);
     expect(parseSections("advocate", text).sections.position).toBe("x");
@@ -50,6 +51,37 @@ describe("reading an agent's output", () => {
     const text = judge.replace(/- First reason[^]*?\(F6\)\.\n/, `${lines}\n`);
     expect(text).toContain(lines);
     expect(checkOutput("judge", text)).toEqual([]);
+  });
+
+  it.each([
+    ["bold labels", "**Point 1**: a (F2)\nmore\n**Point 2**: b (F3)\nmore\n**Point 3**: c (F4)"],
+    ["a nested numbered list", "1. a (F2)\n   1. sub\n   2. sub\n2. b (F3)\n3. c (F4)"],
+    ["a fully indented list, whose first line was trimmed (seen in run 97e72a1b)", "1. a (F2)\n   2. b (F3)\n   3. c (F4)"],
+    ["a nested bullet list", "- a (F2)\n  - sub\n  - sub\n- b (F3)\n- c (F4)"],
+    ["numbers nested in bullets", "- a (F2)\n  1. sub\n  2. sub\n- b (F3)\n- c (F4)"],
+  ])("counts 3 points written with %s", (_name, points) => {
+    const text = advocate.replace(/1\. First point[^]*?\(F6\)\./, points);
+    expect(text).toContain(points);
+    expect(checkOutput("advocate", text)).toEqual([]);
+  });
+
+  it.each(["- only reason (F3)\n\nsame reason continued (F3)", "1. only reason (F3)\nsame reason continued (F3)"])(
+    "counts a single list item with a continuation as one reason: %j", (reasons) => {
+      const text = judge.replace(/- First reason[^]*?\(F6\)\./, reasons);
+      expect(text).toContain(reasons);
+      expect(checkOutput("judge", text)).toEqual(["the ruling has fewer than 2 reasons"]);
+    },
+  );
+
+  it("reports a draft ruling followed by a final one, instead of recording the draft", () => {
+    const problems = checkOutput("judge", `${JUDGE_OUTPUT("A", "JUSTIFIED")}\n\n${JUDGE_OUTPUT("A", "NOT JUSTIFIED")}`);
+    expect(problems.join()).toMatch(/"Verdict" appears 2 times/);
+  });
+
+  it("keeps to the exact verdict of CS-3: a full stop or other capitals are asked for again", () => {
+    for (const written of ["NOT JUSTIFIED.", "Not justified"]) {
+      expect(checkOutput("judge", JUDGE_OUTPUT("A", written)), written).toHaveLength(1);
+    }
   });
 
   it("reads a verdict in bold or code marks", () => {

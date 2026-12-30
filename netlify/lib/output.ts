@@ -33,21 +33,27 @@ export const VERDICTS = ["JUSTIFIED", "NOT JUSTIFIED"];
 const FACT_IDS = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"];
 const MAX_CLOSING_WORDS = 120;
 
-/** A heading stands at the start of a line, may carry a number and marks, and ends in ":", "**" or the line end. */
+/**
+ * A heading stands at the start of a line, may carry a number, marks and a note in parentheses, and ends in ":",
+ * "**" or the line end.
+ */
 function headingPattern(section: Section): RegExp {
-  const before = "^[ \\t]*(?:#{1,6}[ \\t]+)?(?:\\*\\*)?(?:\\d+[.)][ \\t]*)?(?:\\*\\*)?";
-  const after = "[ \\t]*(?:\\*\\*[ \\t]*:?|:(?:\\*\\*)?|$)";
+  const before = "^[ \\t]*(?:#{1,6}[ \\t]+)?(?:\\*\\*)?(?:\\d+[.)](?:\\*\\*)?[ \\t]*)?(?:\\*\\*)?";
+  const after = "(?:[ \\t]*\\([^)\\n]*\\))?[ \\t]*(?:\\*\\*[ \\t]*:?|:(?:\\*\\*)?|$)";
   return new RegExp(`${before}${section.pattern ?? section.name}${after}`, "gim");
 }
 
 /** Finds the sections in their fixed order. A section that is not found is left out. */
-export function parseSections(kind: Kind, text: string): { sections: Sections; missing: string[] } {
+export function parseSections(kind: Kind, text: string): { sections: Sections; missing: string[]; repeated: string[] } {
   const clean = text.replace(/\r\n/g, "\n");
   const found: { key: string; start: number; bodyStart: number }[] = [];
   const missing: string[] = [];
+  const repeated: string[] = [];
   let from = 0;
   for (const section of SECTIONS[kind]) {
     const pattern = headingPattern(section);
+    const times = [...clean.matchAll(pattern)].length;
+    if (times > 1) repeated.push(`section "${section.name}" appears ${times} times`);
     pattern.lastIndex = from;
     const match = pattern.exec(clean);
     if (!match) {
@@ -64,19 +70,26 @@ export function parseSections(kind: Kind, text: string): { sections: Sections; m
     sections[key] = body.replace(/\n[ \t]*-{3,}\s*$/, "").trim();
   });
   if (sections.verdict !== undefined) sections.verdict = sections.verdict.replace(/[*`]/g, "").trim();
-  return { sections, missing };
+  return { sections, missing, repeated };
 }
 
-/** Splits a list into its items: numbered items first, then bullets, then paragraphs, then lines. */
+/**
+ * Splits a list into its items. The first marker, a number or a bullet, sets the kind of list; deeper markers belong
+ * to the item above them. The level is read from the markers after the first, because a section is trimmed and its
+ * first line has lost its indentation. A text without markers is split into paragraphs, then lines.
+ */
 export function splitItems(text: string): string[] {
-  const numbered = /^ {0,3}(?:#{1,6} +)?(?:\*\*)?(?:(?:Point|Reason) +)?\d+[.):]/i;
+  const numbered = /^ {0,3}(?:#{1,6} +)?(?:\*\*)?(?:(?:Point|Reason) +)?\d+(?:\*\*)?[.):]/i;
   const bullet = /^ {0,3}[-*•] +/;
+  const indent = (line: string) => line.length - line.trimStart().length;
   const lines = text.split("\n");
-  for (const start of [numbered, bullet]) {
-    if (lines.filter((line) => start.test(line)).length < 2) continue;
+  const first = lines.find((line) => numbered.test(line) || bullet.test(line));
+  if (first !== undefined) {
+    const marker = numbered.test(first) ? numbered : bullet;
+    const level = Math.min(...lines.filter((line) => line !== first && marker.test(line)).map(indent));
     const items: string[] = [];
     for (const line of lines) {
-      if (start.test(line)) items.push(line);
+      if (line === first || (marker.test(line) && indent(line) <= level)) items.push(line);
       else if (items.length > 0) items[items.length - 1] += `\n${line}`;
     }
     return items;
@@ -132,6 +145,6 @@ export function citationProblems(kind: Kind, sections: Sections): string[] {
 
 /** Everything that is wrong with an output; an empty list means it can enter the protocol. */
 export function checkOutput(kind: Kind, text: string): string[] {
-  const { sections } = parseSections(kind, text);
-  return [...formatProblems(kind, sections), ...citationProblems(kind, sections)];
+  const { sections, repeated } = parseSections(kind, text);
+  return [...repeated, ...formatProblems(kind, sections), ...citationProblems(kind, sections)];
 }
