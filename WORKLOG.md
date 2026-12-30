@@ -65,5 +65,7 @@ failed, and which commit holds it. Written at the time of the work.
   reasons written one per line counted as 1.
 - What the run showed, for Turn 2: judges B and C gave nearly the same reasons; two judges said Daenerys
   executed the soldiers, but the charge sheet says Grey Worm did; guesses are not labeled.
+- Code review of the pull request: 11 findings, 10 fixed, each with a failing test first. Kept the verdict check
+  strict, because CS-3 asks for the exact words. `spec/protocol.md` is now version 0.3. 123 tests pass.
 - Not verified: the new functions on Netlify itself; resuming a failed agent against the real database.
 - Next: session 4, the interface specification.
