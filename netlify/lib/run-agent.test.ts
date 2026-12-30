@@ -35,6 +35,33 @@ describe("runAgent, with the model call mocked", () => {
     ]);
   });
 
+  it("stores a rejected answer before the second try, so it survives when the function dies", async () => {
+    const { calls, deps, runId } = await setup();
+    deps.callModel.mockResolvedValueOnce({ text: "No sections here.", usage: USAGE });
+    deps.callModel.mockImplementationOnce(async (model, messages) => {
+      expect(calls[0]?.attempts).toMatchObject([{ outcome: "rejected", output: "No sections here.", ...USAGE }]);
+      return fakeModel(model, messages);
+    });
+    await runAgent(deps, runId, "jon-snow");
+    expect(calls[0]?.attempts.map((a) => a.outcome)).toEqual(["rejected", "accepted"]);
+  });
+
+  it("tries again when the database fails while storing a finished answer", async () => {
+    const { calls, deps, runId } = await setup();
+    const finishCall = vi.spyOn(deps.store, "finishCall").mockRejectedValueOnce(new Error("database: 503"));
+    await runAgent({ ...deps, retryDelaysMs: [0, 0] }, runId, "jon-snow");
+    expect(finishCall).toHaveBeenCalledTimes(2);
+    expect(deps.callModel).toHaveBeenCalledTimes(1);
+    expect(calls[0]).toMatchObject({ status: "complete", output: ADVOCATE_OUTPUT("jon-snow") });
+  });
+
+  it("reports the error when the database keeps failing", async () => {
+    const { deps, runId } = await setup();
+    const finishCall = vi.spyOn(deps.store, "finishCall").mockRejectedValue(new Error("database: 503"));
+    await expect(runAgent({ ...deps, retryDelaysMs: [0, 0] }, runId, "jon-snow")).rejects.toThrow(/503/);
+    expect(finishCall).toHaveBeenCalledTimes(3);
+  });
+
   it("fails after two bad formats, with the reason and no output", async () => {
     const { calls, deps, runId } = await setup();
     deps.callModel.mockResolvedValue({ text: "No sections here.", usage: USAGE });

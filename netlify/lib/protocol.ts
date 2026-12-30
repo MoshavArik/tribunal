@@ -95,6 +95,20 @@ export function buildBudget(runId: string, calls: CallRow[]): Budget {
   return { run_id: runId, calls: lines, totals: sumUsage(lines) };
 }
 
+/** Why a stored protocol and budget may not be exported with these calls: the run was resumed after it was closed. */
+export function exportProblems(protocol: Protocol, budget: Budget, calls: CallRow[]): string[] {
+  const running = calls.filter((call) => isRunning(call, Date.now())).map((call) => call.role_id);
+  if (running.length > 0) return [`still running: ${running.join(", ")}`];
+  const inProtocol = [...protocol.advocates, ...protocol.rulings].map((entry) => entry.id);
+  return calls
+    .filter((call) => {
+      const line = budget.calls.find((l) => l.role_id === call.role_id);
+      const complete = call.status === "complete";
+      return complete !== inProtocol.includes(call.role_id) || line?.attempts !== call.attempts.length;
+    })
+    .map((call) => `${call.role_id} changed after the run was closed; close the run again`);
+}
+
 const nameOf = (id: string) => ROLES.find((role) => role.id === id)?.name ?? id;
 const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n+/g, "<br>");
 const row = (cells: string[]) => `| ${cells.join(" | ")} |`.replace("|  |", "| |");

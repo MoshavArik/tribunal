@@ -11,6 +11,21 @@ export interface Deps {
   root: string;
   store: Store;
   callModel: (model: string, messages: Message[]) => Promise<ModelResult>;
+  /** Waits between tries to store a finished answer. */
+  retryDelaysMs?: number[];
+}
+
+/** An answer took minutes to get, so a short failure of the database must not lose it. */
+async function withRetries(action: () => Promise<void>, delaysMs: number[]): Promise<void> {
+  for (const delay of delaysMs) {
+    try {
+      return await action();
+    } catch (error) {
+      console.error("trying again:", error);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  return action();
 }
 
 /** A refusal that is safe to show to the person who asked. */
@@ -72,6 +87,8 @@ export async function runAgent(deps: Deps, runId: string, roleId: string): Promi
         output = text;
       } else {
         record({ outcome: "rejected", reason: `wrong format: ${problems.join("; ")}`, output: text, ...usage });
+        // Stored now, so it survives if the function dies later. finishCall stores it again, so a failure can wait.
+        await deps.store.saveAttempts(runId, roleId, attempts).catch((error) => console.error(error));
       }
     } catch (error) {
       const known = error instanceof ModelCallError;
@@ -90,6 +107,6 @@ export async function runAgent(deps: Deps, runId: string, roleId: string): Promi
     ...sumUsage(attempts),
     latency_ms: attempts.reduce((sum, attempt) => sum + attempt.latency_ms, 0),
   };
-  await deps.store.finishCall(runId, roleId, result);
+  await withRetries(() => deps.store.finishCall(runId, roleId, result), deps.retryDelaysMs ?? [1_000, 4_000]);
   return result;
 }

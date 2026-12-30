@@ -60,11 +60,17 @@ export function memoryStore() {
       calls.push({ ...call, status: "running", output: null, failure_reason: null, attempts: [], started_at: new Date().toISOString() });
       return [];
     },
+    async saveAttempts(runId, roleId, attempts) {
+      calls.find((c) => c.run_id === runId && c.role_id === roleId)!.attempts = structuredClone(attempts);
+    },
     async finishCall(runId, roleId, result) {
       Object.assign(calls.find((c) => c.run_id === runId && c.role_id === roleId)!, result);
     },
     async closeRun(id, result) {
-      Object.assign(runs.get(id)!, result);
+      const run = runs.get(id)!;
+      if (run.status === "complete") return false;
+      Object.assign(run, result);
+      return true;
     },
   };
   return { store, runs, calls };

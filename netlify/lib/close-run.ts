@@ -19,6 +19,11 @@ export async function closeRun(store: Store, runId: string): Promise<{ protocol:
   const finishedAt = new Date().toISOString();
   const protocol = buildProtocol(run, calls, finishedAt);
   const budget = buildBudget(runId, calls);
-  await store.closeRun(runId, { status: protocol.status, finished_at: finishedAt, protocol, budget });
-  return { protocol, budget };
+  if (await store.closeRun(runId, { status: protocol.status, finished_at: finishedAt, protocol, budget })) {
+    return { protocol, budget };
+  }
+  // Another request completed the run in the meantime: its result stands.
+  const stored = await store.getRun(runId);
+  if (!stored?.protocol || !stored.budget) throw new Error(`run ${runId} was not closed`);
+  return { protocol: stored.protocol, budget: stored.budget };
 }

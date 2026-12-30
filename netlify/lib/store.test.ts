@@ -34,6 +34,14 @@ describe("Supabase store", () => {
     expect(await store(answers([409, { code: "23505" }], [200, []])).claimCall(call)).toBeNull();
   });
 
+  it("closes a run only while it is not complete, and says whether it did", async () => {
+    const mock = answers([200, [{ id: "r" }]], [200, []]);
+    const result = { status: "incomplete", finished_at: "", protocol: {}, budget: {} } as never;
+    expect(await store(mock).closeRun("r", result)).toBe(true);
+    expect(await store(mock).closeRun("r", result)).toBe(false);
+    expect(String(mock.mock.calls[0]![0])).toContain("status=neq.complete");
+  });
+
   it("throws when the database refuses, also on a 409 that is not a duplicate", async () => {
     await expect(store(answers([409, { code: "23503" }])).claimCall(call)).rejects.toThrow(/409/);
     await expect(store(answers([401, {}])).getRun("r")).rejects.toThrow(/401/);

@@ -65,8 +65,11 @@ export interface Store {
    * is taken up again (none for a new call), or null when the agent is already running or complete.
    */
   claimCall(call: NewCall): Promise<Attempt[] | null>;
+  /** Keeps the attempts so far while the agent is still running. */
+  saveAttempts(runId: string, roleId: string, attempts: Attempt[]): Promise<void>;
   finishCall(runId: string, roleId: string, result: CallResult): Promise<void>;
-  closeRun(runId: string, result: RunResult): Promise<void>;
+  /** Stores the result unless the run is already complete. Returns whether it was stored. */
+  closeRun(runId: string, result: RunResult): Promise<boolean>;
 }
 
 /** A background function lives 15 minutes, so a call still "running" after 16 has died. */
@@ -133,6 +136,11 @@ export function createSupabaseStore(url: string, key: string, fetchFn: typeof fe
       return taken ? taken.attempts : null;
     },
 
+    async saveAttempts(runId, roleId, attempts) {
+      const response = await request("PATCH", `calls?run_id=${eq(runId)}&role_id=${eq(roleId)}`, { attempts });
+      requireOk(response, "store the attempts");
+    },
+
     async finishCall(runId, roleId, result) {
       const response = await request("PATCH", `calls?run_id=${eq(runId)}&role_id=${eq(roleId)}`, {
         ...result,
@@ -142,7 +150,10 @@ export function createSupabaseStore(url: string, key: string, fetchFn: typeof fe
     },
 
     async closeRun(runId, result) {
-      requireOk(await request("PATCH", `runs?id=${eq(runId)}`, result), "close the run");
+      // The condition is part of the update, so an older request that finishes late cannot replace a complete run.
+      const path = `runs?select=id&id=${eq(runId)}&status=neq.complete`;
+      const closed = await rows(await request("PATCH", path, result, "return=representation"), "close the run");
+      return closed.length > 0;
     },
   };
 }
