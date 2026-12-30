@@ -4,26 +4,38 @@ import { createSupabaseStore, type NewCall } from "./store.ts";
 const call: NewCall = {
   run_id: "r", role_id: "jon-snow", model: "a/b:free", prompt_version: 1, charge_sheet_version: "1.0", input: [],
 };
-const answer = (status: number, body: unknown = null) =>
-  vi.fn<typeof fetch>(async () => new Response(body === null ? null : JSON.stringify(body), { status }));
+/** Answers each request in turn. */
+const answers = (...replies: [number, unknown?][]) => {
+  const mock = vi.fn<typeof fetch>();
+  for (const [status, body] of replies) {
+    mock.mockResolvedValueOnce(new Response(body === undefined ? null : JSON.stringify(body), { status }));
+  }
+  return mock;
+};
 const store = (fetchMock: typeof fetch) => createSupabaseStore("https://db.example", "key", fetchMock);
 
 describe("Supabase store", () => {
-  it("reads a run's status, and null when there is no such run", async () => {
-    expect(await store(answer(200, [{ status: "running" }])).getRunStatus("r")).toBe("running");
-    expect(await store(answer(200, [])).getRunStatus("r")).toBeNull();
+  it("reads a run, and null when there is no such run", async () => {
+    expect(await store(answers([200, [{ id: "r" }]])).getRun("r")).toEqual({ id: "r" });
+    expect(await store(answers([200, []])).getRun("r")).toBeNull();
   });
 
-  it("claims a call once: a conflict means it was already claimed", async () => {
-    expect(await store(answer(201)).claimCall(call)).toBe(true);
-    expect(await store(answer(409, { code: "23505" })).claimCall(call)).toBe(false);
+  it("claims a new call", async () => {
+    expect(await store(answers([201])).claimCall(call)).toEqual([]);
   });
 
-  it("does not mistake a missing run (also a 409) for an already claimed call", async () => {
-    await expect(store(answer(409, { code: "23503" })).claimCall(call)).rejects.toThrow(/409/);
+  it("takes over a failed call and keeps its earlier attempts", async () => {
+    const mock = answers([409, { code: "23505" }], [200, [{ attempts: [{ outcome: "error" }] }]]);
+    expect(await store(mock).claimCall(call)).toEqual([{ outcome: "error" }]);
+    expect(decodeURIComponent(String(mock.mock.calls[1]![0]))).toContain("status.eq.failed");
   });
 
-  it("throws when the database refuses", async () => {
-    await expect(store(answer(401, {})).getRunStatus("r")).rejects.toThrow(/401/);
+  it("does not take over a call that is complete or running", async () => {
+    expect(await store(answers([409, { code: "23505" }], [200, []])).claimCall(call)).toBeNull();
+  });
+
+  it("throws when the database refuses, also on a 409 that is not a duplicate", async () => {
+    await expect(store(answers([409, { code: "23503" }])).claimCall(call)).rejects.toThrow(/409/);
+    await expect(store(answers([401, {}])).getRun("r")).rejects.toThrow(/401/);
   });
 });

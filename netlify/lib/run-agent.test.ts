@@ -1,67 +1,95 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildAdvocateInput } from "./agent-input.ts";
+import { planRun } from "./agent-input.ts";
+import { ADVOCATE_OUTPUT, USAGE, fakeModel, memoryStore } from "./fixtures.ts";
 import { ModelCallError } from "./openrouter.ts";
+import { ADVOCATES } from "./roles.ts";
 import { runAgent } from "./run-agent.ts";
-import type { CallResult, NewCall, Store } from "./store.ts";
 
-const RUN = "3f0c1b52-7f43-4c0a-9d0e-0a3f5a3b8c11";
-const usage = { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, cost_usd: 0 };
-
-function setup(runStatus: string | null = "running") {
-  const calls: (NewCall & Partial<CallResult>)[] = [];
-  const store: Store = {
-    getRunStatus: async () => runStatus,
-    claimCall: async (call) => {
-      if (calls.some((c) => c.run_id === call.run_id && c.role_id === call.role_id)) return false;
-      calls.push({ ...call });
-      return true;
-    },
-    finishCall: async (runId, roleId, result) => {
-      Object.assign(calls.find((c) => c.run_id === runId && c.role_id === roleId)!, result);
-    },
-  };
-  return { calls, store };
+async function setup() {
+  const memory = memoryStore();
+  const runId = await memory.store.createRun(planRun("."));
+  return { ...memory, runId, deps: { root: ".", store: memory.store, callModel: vi.fn(fakeModel) } };
 }
 
 describe("runAgent, with the model call mocked", () => {
   it("stores the exact input before the call, then the output and usage", async () => {
-    const { calls, store } = setup();
-    const callModel = vi.fn(async (_model: string, messages: unknown) => {
+    const { calls, deps, runId } = await setup();
+    deps.callModel.mockImplementation(async (model, messages) => {
       expect(calls[0]?.input).toEqual(messages);
-      return { text: "An argument.", usage };
+      return fakeModel(model, messages);
     });
-    const result = await runAgent({ root: ".", store, callModel }, RUN, "jon-snow");
-    expect(result).toMatchObject({ status: "complete", output: "An argument.", ...usage });
+    await runAgent(deps, runId, "jon-snow");
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ role_id: "jon-snow", prompt_version: 1, status: "complete" });
-    expect(calls[0]?.input).toEqual(buildAdvocateInput(".", "jon-snow").messages);
+    expect(calls[0]).toMatchObject({ role_id: "jon-snow", status: "complete", output: ADVOCATE_OUTPUT("jon-snow") });
+    expect(calls[0]?.attempts).toMatchObject([{ outcome: "accepted", ...USAGE }]);
   });
 
-  it("records a failed call as failed, with the reason and no output", async () => {
-    const { calls, store } = setup();
-    const callModel = async () => { throw new ModelCallError("the model is overloaded"); };
-    await runAgent({ root: ".", store, callModel }, RUN, "grey-worm");
-    expect(calls[0]).toMatchObject({ status: "failed", failure_reason: "the model is overloaded", output: null });
+  it("asks once more after a bad format, and keeps the rejected answer and its tokens", async () => {
+    const { calls, deps, runId } = await setup();
+    deps.callModel.mockResolvedValueOnce({ text: "No sections here.", usage: USAGE });
+    await runAgent(deps, runId, "jon-snow");
+    expect(calls[0]?.status).toBe("complete");
+    expect(calls[0]?.attempts).toMatchObject([
+      { outcome: "rejected", output: "No sections here.", ...USAGE },
+      { outcome: "accepted", ...USAGE },
+    ]);
   });
 
-  it("calls each agent once per run, even when asked twice at the same time", async () => {
-    const { store } = setup();
-    const callModel = vi.fn(async () => ({ text: "An argument.", usage }));
-    const deps = { root: ".", store, callModel };
-    const results = await Promise.allSettled([runAgent(deps, RUN, "jon-snow"), runAgent(deps, RUN, "jon-snow")]);
+  it("fails after two bad formats, with the reason and no output", async () => {
+    const { calls, deps, runId } = await setup();
+    deps.callModel.mockResolvedValue({ text: "No sections here.", usage: USAGE });
+    await runAgent(deps, runId, "jon-snow");
+    expect(deps.callModel).toHaveBeenCalledTimes(2);
+    expect(calls[0]).toMatchObject({ status: "failed", output: null });
+    expect(calls[0]?.failure_reason).toMatch(/format/);
+  });
+
+  it("records a judge who writes 3 paragraphs but no ruling as failed, and stores no verdict", async () => {
+    const { calls, deps, runId } = await setup();
+    for (const a of ADVOCATES) await runAgent(deps, runId, a.id);
+    deps.callModel.mockResolvedValue({ text: "It is a hard case.\n\nBoth sides argue well.\n\nI cannot say.", usage: USAGE });
+    await runAgent(deps, runId, "judge-a-duty-and-right");
+    const judge = calls.find((c) => c.role_id === "judge-a-duty-and-right");
+    expect(judge).toMatchObject({ status: "failed", output: null });
+    expect(judge?.failure_reason).toMatch(/Verdict/);
+  });
+
+  it("does not ask again when the provider fails, and a later resume calls the agent again", async () => {
+    const { calls, deps, runId } = await setup();
+    deps.callModel.mockRejectedValueOnce(new ModelCallError("the model is overloaded"));
+    await runAgent(deps, runId, "grey-worm");
+    expect(deps.callModel).toHaveBeenCalledTimes(1);
+    expect(calls[0]).toMatchObject({ status: "failed", failure_reason: "the model is overloaded" });
+    await runAgent(deps, runId, "grey-worm");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ status: "complete", failure_reason: null });
+    expect(calls[0]?.attempts.map((a) => a.outcome)).toEqual(["error", "accepted"]);
+  });
+
+  it("calls each agent once, even when asked twice at the same time", async () => {
+    const { deps, runId } = await setup();
+    const results = await Promise.allSettled([runAgent(deps, runId, "jon-snow"), runAgent(deps, runId, "jon-snow")]);
     expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
-    expect(callModel).toHaveBeenCalledTimes(1);
+    expect(deps.callModel).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ["a run that does not exist", null, RUN],
-    ["a run that is closed", "complete", RUN],
-    ["a run ID that is not a UUID", "running", "x&status=eq.running"],
-  ])("makes no model call for %s", async (_name, status, runId) => {
-    const { calls, store } = setup(status);
-    const callModel = vi.fn(async () => ({ text: "x", usage }));
-    await expect(runAgent({ root: ".", store, callModel }, runId, "jon-snow")).rejects.toThrow();
-    expect(callModel).not.toHaveBeenCalled();
-    expect(calls).toHaveLength(0);
+  it("does not start a judge until all 4 arguments are stored", async () => {
+    const { deps, runId } = await setup();
+    for (const a of ADVOCATES.slice(0, 3)) await runAgent(deps, runId, a.id);
+    deps.callModel.mockClear();
+    await expect(runAgent(deps, runId, "judge-a-duty-and-right")).rejects.toThrow(/grey-worm/);
+    expect(deps.callModel).not.toHaveBeenCalled();
+  });
+
+  it("makes no model call for an unknown run, a closed run, a bad run ID or an unknown role", async () => {
+    const { deps, runId, runs } = await setup();
+    await expect(runAgent(deps, crypto.randomUUID(), "jon-snow")).rejects.toThrow(/no run/);
+    await expect(runAgent(deps, "x&status=eq.running", "jon-snow")).rejects.toThrow(/not valid/);
+    for (const role of ["arya-stark", "constructor", "../judges/judge-a-duty-and-right"]) {
+      await expect(runAgent(deps, runId, role)).rejects.toThrow(/unknown role/);
+    }
+    runs.get(runId)!.status = "complete";
+    await expect(runAgent(deps, runId, "jon-snow")).rejects.toThrow(/closed/);
+    expect(deps.callModel).not.toHaveBeenCalled();
   });
 });
