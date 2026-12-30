@@ -40,6 +40,13 @@ describe("callModel", () => {
     await expect(callModel("a/b:free", messages, "key", reply(body, status))).rejects.toThrow(reason);
   });
 
+  it("keeps the tokens of an answer that was cut off, for the budget", async () => {
+    const cut = { choices: [{ finish_reason: "length", message: { content: "Half" } }], usage: good.usage };
+    await expect(callModel("a/b:free", messages, "key", reply(cut))).rejects.toMatchObject({
+      usage: { total_tokens: 15, cost_usd: 0 },
+    });
+  });
+
   it("reports a timeout and a network failure as failed calls", async () => {
     const failing = (name: string) => vi.fn<typeof fetch>(async () => { throw new DOMException("x", name); });
     await expect(callModel("a/b:free", messages, "key", failing("TimeoutError"))).rejects.toThrow(/in time/);

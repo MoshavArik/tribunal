@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "export-run": "node --env-file=.env scripts/export-run.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -36,8 +36,10 @@ and shows 3 separate verdicts side by side. Read `docs/framing.md` first, then `
 
 ## How we work
 
-- I commit before every agent run. Keep each change small enough for one atomic commit.
-- I review, commit and push myself, and I write the WORKLOG entry. Do not commit or push unless I ask.
+- Each session works on its own branch and ends in a pull request; `docs/build-plan.md` has the steps.
+- I commit before every agent run. One commit for each logical change; the message body says why it changed.
+- I review, commit, push and merge myself, and I write the WORKLOG entry. Do not commit, push or merge unless I ask.
+- Report with evidence: the command you ran and its output, not "all tests pass".
 - Write the gate test before the code it guards.
 - Do not add dependencies, files or features I did not ask for. Ask when the spec is unclear.
 - When you finish, list what you changed and what you did not verify.
@@ -47,6 +49,7 @@ and shows 3 separate verdicts side by side. Read `docs/framing.md` first, then `
     npm install
     npm test          # all gates
     npm run typecheck # TypeScript, no output files
+    npm run export-run -- <run-id>   # write a closed run to runs/<run-id>/
     netlify dev       # local site and functions
 
 ## Current state
@@ -55,10 +58,14 @@ Session 1 done (2026-12-28): TypeScript, Vitest, `netlify.toml` and a GitHub Act
 `npm test`. Three gates live in `gates/`, each a function with a test file next to it: `charge-sheet-sync`,
 `prompts-versioned`, `no-secrets`. `netlify.toml` publishes the plain files in `site/`.
 
-Session 2 (2026-12-29): `netlify/functions/run-agent.ts` runs one advocate; its parts are in `netlify/lib/`.
-Database tables are in `supabase/schema.sql`, run by hand in the Supabase SQL editor. Judges are refused until
-session 3, and nothing creates a run yet. Live at https://arik-tribunal.netlify.app, where one advocate call was
-tested. Each deploy costs 15 of 300 free Netlify credits a month, so push once per session, and put
-`[skip netlify]` in the message of a push that changes only documents.
-Next: session 3 in `docs/build-plan.md`.
+Session 2 (2026-12-29): `run-agent` as a background function; its parts are in `netlify/lib/`. Database tables
+are in `supabase/*.sql`, run by hand in the Supabase SQL editor, in order. Live at
+https://arik-tribunal.netlify.app. A deploy to `main` costs 15 of 300 free Netlify credits a month; pull request
+previews are free.
+
+Session 3 (2026-12-30, branch `session-3-full-trial`): the full trial. `start-run` opens a run (passcode),
+`run-agent` runs advocates and judges with one repeat after a wrong format, `close-run` builds protocol and
+budget with no model call, `npm run export-run` writes `runs/<id>/`. The 7 run gates are in
+`gates/run-gates.ts` and also check every run committed under `runs/`. No pages yet.
+Next: session 4 in `docs/build-plan.md`, the interface specification.
 Update this section at the end of every session.

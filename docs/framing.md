@@ -9,6 +9,16 @@ principles. A reader sees 3 separate, reasoned verdicts next to each other and c
 
 The reader is the course lecturer and anyone with the public link.
 
+## Stakeholders
+
+| Who | Stake |
+|---|---|
+| Visitor with the public link | Reads protocols. Cannot start a trial without the passcode. |
+| Reviewers of the project | Read the repository and its history, and open the live application. |
+| Me | Direct the agent, review, merge, and hold the keys and the passcode. |
+| Providers of free models, through OpenRouter | The Tribunal depends on them. They limit free calls per day, are often overloaded, and can withdraw a model. A trial can fail for reasons outside this repository. |
+| Netlify and Supabase, free plans | Netlify allows a limited number of deploys a month. Supabase pauses a project that is idle for about a week. |
+
 ## Fixed by the course
 
 The panel (4 advocates, 3 judges), the charge sheet, the case TRB-JS-001, and the protocol of separate
