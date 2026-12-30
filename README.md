@@ -19,9 +19,10 @@ reasoned verdicts, shown side by side and never merged, and a budget of the toke
 | `prompts/` | The 7 versioned agent prompts and their changelog |
 | `gates/` | Verification gates and their tests, run by `npm test` and in CI |
 | `netlify/` | Server functions, and the code they use in `netlify/lib/` |
-| `supabase/schema.sql` | Database tables for runs and calls |
+| `supabase/` | Database tables for runs and calls, as SQL run by hand in order |
+| `scripts/export-run.ts` | Writes a closed run from the database to `runs/<run-id>/` |
 | `models.json` | Which model drives each role |
-| `runs/` | Protocol and budget files of complete runs |
+| `runs/` | Per run: `protocol.json`, `protocol.md`, `budget.json`, and `calls.json` with every stored input |
 | `CLAUDE.md` | Context file for the coding agent |
 | `WORKLOG.md` | What was done, when, and why |
 | `docs/build-plan.md` | The sessions planned for the coding agent |
