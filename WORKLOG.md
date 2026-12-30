@@ -51,3 +51,19 @@ failed, and which commit holds it. Written at the time of the work.
 - Found: Daenerys changed a heading to "Strongest point against me". Session 3 must handle this.
 - Each deploy costs 15 of the 300 free Netlify credits a month, so I push once per session.
 - Next: session 3, the full trial with the judges.
+
+## 2026-12-30: session 3, the full trial
+
+- Rewrote `docs/build-plan.md`: each session now works on a branch and ends in a pull request.
+  Added a stakeholder list and known pitfalls.
+- Claude Code built the full trial: open a run with the passcode, 4 advocates, 3 judges, one repeat after a
+  wrong format, close into protocol and budget. Added 7 gates on the files of a run.
+- Ran `supabase/002_full_trial.sql` in Supabase.
+- First complete run: `runs/97e72a1b-a1e0-4b94-bd52-9f614876fad6/`. 107,054 tokens, cost 0, about 7 minutes.
+  Judges A and B needed a second attempt.
+- Bugs found by real runs and fixed, each with a failing test first: a fact range "F1–F5" counted as 2 facts;
+  reasons written one per line counted as 1.
+- What the run showed, for Turn 2: judges B and C gave nearly the same reasons; two judges said Daenerys
+  executed the soldiers, but the charge sheet says Grey Worm did; guesses are not labeled.
+- Not verified: the new functions on Netlify itself; resuming a failed agent against the real database.
+- Next: session 4, the interface specification.
