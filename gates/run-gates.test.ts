@@ -4,6 +4,7 @@ import { planRun } from "../netlify/lib/agent-input.ts";
 import { closeRun } from "../netlify/lib/close-run.ts";
 import { fakeModel, memoryStore, JUDGE_OUTPUT } from "../netlify/lib/fixtures.ts";
 import { ModelCallError } from "../netlify/lib/openrouter.ts";
+import { protocolMarkdown } from "../netlify/lib/protocol.ts";
 import { ADVOCATES, JUDGES } from "../netlify/lib/roles.ts";
 import { runAgent } from "../netlify/lib/run-agent.ts";
 import {
@@ -23,7 +24,7 @@ async function trial(callModel = fakeModel): Promise<RunFiles> {
   await Promise.all(ADVOCATES.map((a) => runAgent(deps, runId, a.id)));
   await Promise.allSettled(JUDGES.map((j) => runAgent(deps, runId, j.id)));
   const { protocol, budget } = await closeRun(store, runId);
-  return structuredClone({ protocol, budget, calls: await store.getCalls(runId) });
+  return structuredClone({ protocol, budget, calls: await store.getCalls(runId), markdown: protocolMarkdown(protocol) });
 }
 
 let run: any; // broken on purpose below
@@ -77,6 +78,14 @@ describe("gates on a run", () => {
     expect(checkNoMergedVerdict(run)).toHaveLength(2);
   });
 
+  it("no-merged-verdict fails when protocol.md says anything that protocol.json does not", () => {
+    const good = run.markdown;
+    expect(checkNoMergedVerdict({ ...run, markdown: good.replace(/\n/g, "\r\n") })).toEqual([]);
+    for (const markdown of [`${good}\nOverall: JUSTIFIED 2 to 1\n`, good.replace("NOT JUSTIFIED", "JUSTIFIED")]) {
+      expect(checkNoMergedVerdict({ ...run, markdown })).toHaveLength(1);
+    }
+  });
+
   it("judge-isolation fails when a judge saw another judge's ruling, or only its verdict", () => {
     const before = call(JUDGE_B).input[2].content;
     for (const leak of [JUDGE_OUTPUT(JUDGE_A), "Judge A ruled: NOT JUSTIFIED"]) {
@@ -111,10 +120,39 @@ describe("gates on a run", () => {
     expect(checkFormat(run)).toHaveLength(1);
   });
 
+  it.each([["model", "other/model:free"], ["prompt_version", 9], ["cited_facts", []]])(
+    "format fails when the protocol records another %s than the stored call", (field, value) => {
+      run.protocol.rulings[0][field] = value;
+      expect(checkFormat(run)).toHaveLength(1);
+    },
+  );
+
+  it("format fails when an advocate is shown on the other side", () => {
+    run.protocol.advocates[0].side = run.protocol.advocates[3].side;
+    expect(checkFormat(run)).toHaveLength(1);
+  });
+
+  it("format fails when a stored answer holds two rulings", () => {
+    call(JUDGE_A).output += `\n\n${JUDGE_OUTPUT(JUDGE_A, "JUSTIFIED")}`;
+    expect(checkFormat(run).join()).toMatch(/appears 2 times/);
+  });
+
   it("citations fails on a missing and on an invented fact ID", () => {
     const { sections } = run.protocol.advocates[0];
     sections.argument = sections.argument.replace("(F2)", "").replace("F6", "F12");
     expect(checkCitations(run)).toHaveLength(2);
+  });
+
+  it("budget-sums fails when a failed agent's tokens are left out of the budget", async () => {
+    const failing: typeof fakeModel = async (model, messages) => {
+      const answer = await fakeModel(model, messages);
+      return messages[0]!.content.includes(`id: ${GREY}`) ? { ...answer, text: "bad format" } : answer;
+    };
+    run = await trial(failing);
+    expect(checkBudgetSums(run)).toEqual([]);
+    run.budget.calls = run.budget.calls.filter((line: any) => line.role_id !== GREY);
+    run.budget.totals = { prompt_tokens: 300, completion_tokens: 150, total_tokens: 450, cost_usd: 0 };
+    expect(checkBudgetSums(run)).toHaveLength(1);
   });
 
   it("budget-sums fails on a wrong total, a wrong line and a missing line", () => {
@@ -135,7 +173,10 @@ describe("runs in the repository", () => {
   it.each(ids.map((d) => d.name).concat(ids.length ? [] : ["(no runs yet)"]))("%s passes every gate", (id) => {
     if (id === "(no runs yet)") return;
     const read = (name: string) => JSON.parse(readFileSync(`runs/${id}/${name}.json`, "utf8"));
-    const files: RunFiles = { protocol: read("protocol"), budget: read("budget"), calls: read("calls") };
+    const files: RunFiles = {
+      protocol: read("protocol"), budget: read("budget"), calls: read("calls"),
+      markdown: readFileSync(`runs/${id}/protocol.md`, "utf8"),
+    };
     expect(files.protocol.run_id).toBe(id);
     expect(checkRun(files)).toEqual([]);
   });

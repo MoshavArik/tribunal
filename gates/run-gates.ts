@@ -5,18 +5,22 @@
 import { readFileSync } from "node:fs";
 import { ARGUMENTS_TITLE, argumentHeading, readPrompt } from "../netlify/lib/agent-input.ts";
 import { sumUsage, type Usage } from "../netlify/lib/openrouter.ts";
-import { VERDICTS, citationProblems, formatProblems, parseSections } from "../netlify/lib/output.ts";
-import type { Budget, Protocol } from "../netlify/lib/protocol.ts";
+import { VERDICTS, citationProblems, citedFacts, formatProblems, parseSections } from "../netlify/lib/output.ts";
+import { protocolMarkdown, type Budget, type Protocol } from "../netlify/lib/protocol.ts";
 import { ADVOCATES, JUDGES, ROLES, type Kind } from "../netlify/lib/roles.ts";
 import type { CallRow } from "../netlify/lib/store.ts";
 
-export type StoredCall = Pick<CallRow, "role_id" | "prompt_version" | "input" | "output" | "attempts">;
+export type StoredCall = Pick<CallRow, "role_id" | "model" | "prompt_version" | "input" | "output" | "attempts">;
 
 export interface RunFiles {
   protocol: Protocol;
   budget: Budget;
   calls: StoredCall[];
+  /** The text of protocol.md. */
+  markdown: string;
 }
+
+const lf = (text: string) => text.replace(/\r\n/g, "\n");
 
 const entries = ({ protocol }: RunFiles) => [
   ...protocol.advocates.map((e) => ({ ...e, kind: "advocate" as const })),
@@ -35,7 +39,7 @@ const USAGE = ["prompt_tokens", "completion_tokens", "total_tokens", "cost_usd"]
 const JUDGE_SECTIONS = ["verdict", "main_principle", "reasons", "strongest_objection", "doubt"];
 const ADVOCATE_SECTIONS = ["position", "argument", "strongest_point_against", "doubt", "closing"];
 
-export function checkNoMergedVerdict({ protocol, budget }: RunFiles): string[] {
+export function checkNoMergedVerdict({ protocol, budget, markdown }: RunFiles): string[] {
   const problems: string[] = [];
   const allow = (where: string, value: object, fields: string[]) => {
     for (const key of Object.keys(value)) {
@@ -73,6 +77,9 @@ export function checkNoMergedVerdict({ protocol, budget }: RunFiles): string[] {
   if ((protocol.status === "complete") !== (failed.size === 0)) {
     problems.push(`no-merged-verdict: the run is "${protocol.status}" with ${failed.size} failures`);
   }
+  if (lf(markdown) !== protocolMarkdown(protocol)) {
+    problems.push("no-merged-verdict: protocol.md is not the same content as protocol.json");
+  }
   return problems;
 }
 
@@ -81,7 +88,6 @@ export function checkNoMergedVerdict({ protocol, budget }: RunFiles): string[] {
  * known headings may be left. So any other text fails, even a single line with another judge's verdict.
  */
 function isolationProblems(files: RunFiles, kind: Kind, gate: string): string[] {
-  const lf = (text: string) => text.replace(/\r\n/g, "\n");
   const sheet = readFileSync("spec/charge-sheet.json", "utf8");
   const problems: string[] = [];
   const agents = ROLES.filter((role) => role.kind === kind).map((role) => role.id);
@@ -117,15 +123,22 @@ export const checkAdvocateIsolation = (files: RunFiles) => isolationProblems(fil
 export const checkJudgeIsolation = (files: RunFiles) => isolationProblems(files, "judge", "judge-isolation");
 
 export function checkFormat(files: RunFiles): string[] {
-  return entries(files).flatMap(({ id, kind, sections }) => {
-    const problems = formatProblems(kind, sections);
-    const output = files.calls.find((c) => c.role_id === id)?.output ?? "";
-    const written = parseSections(kind, output).sections;
+  const sides = files.protocol.advocates
+    .filter(({ id, side }) => ADVOCATES.find((a) => a.id === id)?.side !== side)
+    .map(({ id, side }) => `format: ${id}: is not on the side "${side}"`);
+  return sides.concat(entries(files).flatMap(({ id, kind, sections, model, prompt_version, cited_facts }) => {
+    const call = files.calls.find((c) => c.role_id === id);
+    const output = call?.output ?? "";
+    const { sections: written, repeated } = parseSections(kind, output);
+    const problems = [...repeated, ...formatProblems(kind, sections)];
+    if (model !== call?.model) problems.push("the protocol names another model than the stored call");
+    if (prompt_version !== call?.prompt_version) problems.push("the protocol names another prompt version");
+    if (cited_facts.join() !== citedFacts(output).join()) problems.push("the cited facts are not those of the answer");
     if (problems.length === 0 && Object.keys(sections).some((key) => sections[key] !== written[key])) {
       problems.push("the protocol differs from what the agent wrote");
     }
     return problems.map((problem) => `format: ${id}: ${problem}`);
-  });
+  }));
 }
 
 export function checkCitations(files: RunFiles): string[] {
@@ -142,13 +155,15 @@ export function checkBudgetSums({ protocol, budget, calls }: RunFiles): string[]
       return x === null || y === null ? x !== y : Math.abs(x - y) > 1e-9;
     });
   const lines = budget.calls.map((line) => line.role_id);
-  for (const { id } of [...protocol.advocates, ...protocol.rulings]) {
+  // Failed calls used tokens too, so every stored call needs its line.
+  const called = [...protocol.advocates, ...protocol.rulings].map((e) => e.id).concat(calls.map((c) => c.role_id));
+  for (const id of new Set(called)) {
     if (lines.filter((role) => role === id).length !== 1) problems.push(`budget-sums: ${id} has no single budget line`);
   }
   for (const line of budget.calls) {
     const call = calls.find((c) => c.role_id === line.role_id);
-    if (!call || differs(line, sumUsage(call.attempts)) || line.attempts !== call.attempts.length) {
-      problems.push(`budget-sums: the line of ${line.role_id} differs from its stored attempts`);
+    if (!call || differs(line, sumUsage(call.attempts)) || line.attempts !== call.attempts.length || line.model !== call.model) {
+      problems.push(`budget-sums: the line of ${line.role_id} differs from its stored call`);
     }
   }
   if (differs(budget.totals, sumUsage(budget.calls))) {
