@@ -1,0 +1,81 @@
+{
+  "calls": [
+    {
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "role_id": "jon-snow",
+      "attempts": 1,
+      "cost_usd": 0,
+      "latency_ms": 80917,
+      "total_tokens": 8304,
+      "prompt_tokens": 1916,
+      "completion_tokens": 6388
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "role_id": "tyrion-lannister",
+      "attempts": 1,
+      "cost_usd": 0,
+      "latency_ms": 83087,
+      "total_tokens": 7883,
+      "prompt_tokens": 1938,
+      "completion_tokens": 5945
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "role_id": "daenerys-targaryen",
+      "attempts": 1,
+      "cost_usd": 0,
+      "latency_ms": 69891,
+      "total_tokens": 7571,
+      "prompt_tokens": 1919,
+      "completion_tokens": 5652
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "role_id": "grey-worm",
+      "attempts": 1,
+      "cost_usd": 0,
+      "latency_ms": 90098,
+      "total_tokens": 8531,
+      "prompt_tokens": 1863,
+      "completion_tokens": 6668
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "role_id": "judge-a-duty-and-right",
+      "attempts": 2,
+      "cost_usd": 0,
+      "latency_ms": 317900,
+      "total_tokens": 28248,
+      "prompt_tokens": 9158,
+      "completion_tokens": 19090
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "role_id": "judge-b-harm-and-liberty",
+      "attempts": 2,
+      "cost_usd": 0,
+      "latency_ms": 295488,
+      "total_tokens": 29153,
+      "prompt_tokens": 9198,
+      "completion_tokens": 19955
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "role_id": "judge-c-power-and-responsibility",
+      "attempts": 1,
+      "cost_usd": 0,
+      "latency_ms": 184182,
+      "total_tokens": 17364,
+      "prompt_tokens": 4597,
+      "completion_tokens": 12767
+    }
+  ],
+  "run_id": "97e72a1b-a1e0-4b94-bd52-9f614876fad6",
+  "totals": {
+    "cost_usd": 0,
+    "total_tokens": 107054,
+    "prompt_tokens": 30589,
+    "completion_tokens": 76465
+  }
+}
