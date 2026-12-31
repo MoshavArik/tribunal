@@ -1,6 +1,7 @@
 # Interface specification
 
-Version 0.1, in progress: section 1 is written. It says what a visitor can do and what happens when a step fails.
+Version 0.2, in progress: sections 1 and 2 are written. It says what a visitor can do, what the page shows and in
+which order, and what happens when a step fails.
 How a trial runs on the server is in `spec/protocol.md`; this file only refers to it.
 
 ## 1. User flow
@@ -54,3 +55,50 @@ start a trial or continue one.
 - **UF-10** Continuing calls only the agents without a stored answer, then goes on from that step: judges if they are
   still missing, then close. Finished arguments and rulings are never asked for again.
 - **UF-11** A failed agent is never filled in with invented text, and a failed judge's column is never hidden.
+
+## 2. What the page shows
+
+There is one page. A trial holds about 2,800 words, too many to show at once, so the page puts the verdicts first and
+opens the rest on request.
+
+### 2.1 Order on the page
+
+| | Part | What it holds | At first |
+|---|---|---|---|
+| 1 | Case | The title, the question from the charge sheet, and one sentence on what the Tribunal is | Open |
+| 2 | Verdicts | 3 equal columns: the judge's name and approach, the verdict, the main principle | Open |
+| 3 | Rulings | In the same 3 columns: reasons, strongest objection, doubt | Open |
+| 4 | Arguments | The 4 advocates in their fixed order, each with name, side and position | Position open, the other 4 sections closed |
+| 5 | Budget | One line per agent and the totals: model, attempts, tokens, cost, time | Open |
+| 6 | Charge sheet | Facts, open questions and evidence rules, word for word from `spec/charge-sheet.json` | Closed |
+| 7 | About this trial | Run ID, start and end, status, charge sheet version, prompt version per role | Open |
+| 8 | Start a trial | The passcode field and the button | Open |
+
+- **UI-1** On a screen 1280 pixels wide, parts 1 and 2 fit without scrolling, so the 3 verdicts are seen together.
+- **UI-2** The start form comes last, because most visitors are readers. While a trial is running, incomplete or
+  interrupted, its progress and the "Continue this trial" form stand directly below the case.
+
+### 2.2 Three separate verdicts
+
+- **UI-3** The columns have the same width and style, in the order A, B, C (NM-3). The same row holds the same section,
+  so a reader can compare reasons with reasons.
+- **UI-4** No text, number, icon or colour counts, compares or combines the verdicts. Words such as "2 of 3",
+  "majority", "split", "agree" or "result" do not appear outside the agents' own texts.
+- **UI-5** Both verdicts have the same colour and size. Green and red would say that one of them is the right answer.
+- **UI-6** On a narrow screen the verdicts stay side by side in 3 columns. Only the longer texts of part 3 stand below
+  each other, in the order A, B, C, each under its judge's name.
+
+### 2.3 Evidence
+
+- **UI-7** Every fact ID in an agent's text, such as F3, links to that fact in the charge sheet and opens it. A
+  citation can be well formed and still misread the fact; in run `97e72a1b` two judges did this with F3. The reader
+  must be able to check it.
+- **UI-8** The page says once, above the arguments, that the texts are written by language models and can be wrong.
+- **UI-9** An agent's text is shown complete and unchanged. Bold and lists are shown as such. Anything else, HTML
+  included, is shown as plain text and never run, because it comes from a model.
+
+### 2.4 Budget
+
+- **UI-10** The numbers are those of `budget.json`. The page calculates nothing.
+- **UI-11** A number that the router did not report is shown as "not reported", never as 0. A cost of 0 is shown as 0.
+- **UI-12** An agent with more than one attempt shows how many, and its tokens cover all of them.
