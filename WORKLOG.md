@@ -69,3 +69,14 @@ failed, and which commit holds it. Written at the time of the work.
   strict, because CS-3 asks for the exact words. `spec/protocol.md` is now version 0.3. 123 tests pass.
 - Not verified: the new functions on Netlify itself; resuming a failed agent against the real database.
 - Next: session 4, the interface specification.
+
+## 2026-12-31: session 4, the interface specification
+
+- Merged pull request 1. A full trial on the live site worked: run `39fc83bc`, 81,248 tokens, cost 0,
+  about 8 minutes, no repeated answers. The verdicts were the same as in the first run.
+- Claude Code wrote `spec/interface.md` in 3 parts: the user flow, the order on the page, and the waiting and
+  failed states. I committed after each part.
+- Decisions: the newest complete trial opens first; verdicts appear together after the trial closes; no red or
+  green; no progress bar, because one answer took anywhere from 70 to 263 seconds.
+- Not verified: resuming a failed agent against the real database.
+- Next: session 5, the page.

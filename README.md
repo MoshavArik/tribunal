@@ -16,6 +16,7 @@ reasoned verdicts, shown side by side and never merged, and a budget of the toke
 | `docs/framing.md` | Problem statement, definition of done, out of scope |
 | `spec/charge-sheet.md` and `.json` | The charge sheet written as a specification |
 | `spec/protocol.md` | Trial sequence, isolation rules, protocol and budget formats, gates |
+| `spec/interface.md` | What a visitor can do, what the page shows and in which order, waiting and failed states |
 | `prompts/` | The 7 versioned agent prompts and their changelog |
 | `gates/` | Verification gates and their tests, run by `npm test` and in CI |
 | `netlify/` | Server functions, and the code they use in `netlify/lib/` |
