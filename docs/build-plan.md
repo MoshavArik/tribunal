@@ -28,27 +28,16 @@ month), so a session costs one deploy.
 - **Session 1 (28 Dec).** Skeleton, CI, gates `charge-sheet-sync`, `prompts-versioned`, `no-secrets`.
 - **Session 2 (29 Dec).** `run-agent` for one advocate as a background function, database schema, gate
   `free-models`, live site at https://arik-tribunal.netlify.app.
+- **Session 3 (30 Dec).** The full trial: advocates, judges, one repeat after a wrong format, close into protocol and
+  budget, export to `runs/<id>/`, 7 gates on the files of a run. First session to end in a pull request.
+- **Session 4 (31 Dec).** `spec/interface.md`: user flow, order on the page, waiting, failed and empty states.
 
 ## Turn 1: one model, end to end
 
-**Session 3. Full trial and the files of a run (in progress, branch `session-3-full-trial`).**
-Open a run with a passcode, 4 advocates, then 3 judges, one repeat after a wrong format, resume of failed
-agents, close into protocol and budget with no model call, export to `runs/<id>/`. Gates `verdict-enum`,
-`no-merged-verdict`, `judge-isolation`, `advocate-isolation`, `format`, `citations`, `budget-sums`, each with
-broken examples. Also: a stakeholder list in `docs/framing.md`, known pitfalls in
-`spec/protocol.md`, the type check in CI. First session to end in a pull request.
-
-**Session 4. Interface specification.**
-Write `spec/interface.md` before any page exists: the user flow with its failing paths, the
-information hierarchy (the 3 verdicts first and together, then reasons, then the 4 arguments, then the budget),
-the interaction (a passcode field and one button, nothing more), and the feedback for the slow, failed and empty
-states. A trial takes several minutes, so the waiting state matters most. The page shows the charge sheet.
-No tally and no overall result anywhere.
-
-**Session 5. Interface and first committed run.**
-Build the pages from `spec/interface.md`: start a trial, live progress per agent, the protocol page, and a
-public read-only function for protocols. Merge, run a full trial on the live site, export it, commit
-`runs/<id>/`. Write in WORKLOG what the outputs showed.
+**Session 5. Interface and a run started from the page.**
+Build the page from `spec/interface.md`, in small parts with a commit after each: the 2 public read functions, the
+page of a finished trial, then starting a trial with live progress, then failures and continuing.
+Merge, run a full trial on the live site, export it, commit `runs/<id>/`. Write in WORKLOG what the outputs showed.
 
 **Session 6. Hygiene.**
 A linter in CI, a pre-commit hook that refuses a commit with a secret, branch protection checked. Review the
@@ -80,9 +69,9 @@ prompt version per role for every run. Commit each complete run.
 
 | Dates | Work |
 |---|---|
-| 30 Dec to 1 Jan | Session 3 |
-| 2 to 3 Jan | Session 4 |
-| 4 to 6 Jan | Session 5 and the first committed run |
+| 30 Dec | Session 3 (done) |
+| 31 Dec | Session 4 (done) |
+| 1 to 5 Jan | Session 5 and a run started from the page |
 | 7 Jan | Session 6 |
 | 8 to 10 Jan | Turn 2 |
 | 11 to 13 Jan | Turn 3 |

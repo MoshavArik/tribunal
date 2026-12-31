@@ -3,7 +3,8 @@
 ## What this project is
 
 The Tribunal: a public web application that runs case TRB-JS-001 before 4 advocate agents and 3 judge agents
-and shows 3 separate verdicts side by side. Read `docs/framing.md` first, then `spec/protocol.md`.
+and shows 3 separate verdicts side by side. Read `docs/framing.md` first, then `spec/protocol.md`,
+and `spec/interface.md` before any work on the pages.
 
 ## Rules that must never be broken
 
@@ -63,9 +64,13 @@ are in `supabase/*.sql`, run by hand in the Supabase SQL editor, in order. Live 
 https://arik-tribunal.netlify.app. A deploy to `main` costs 15 of 300 free Netlify credits a month; pull request
 previews are free.
 
-Session 3 (2026-12-30, branch `session-3-full-trial`): the full trial. `start-run` opens a run (passcode),
+Session 3 (2026-12-30, merged as pull request 1): the full trial. `start-run` opens a run (passcode),
 `run-agent` runs advocates and judges with one repeat after a wrong format, `close-run` builds protocol and
 budget with no model call, `npm run export-run` writes `runs/<id>/`. The 7 run gates are in
 `gates/run-gates.ts` and also check every run committed under `runs/`. No pages yet.
-Next: session 4 in `docs/build-plan.md`, the interface specification.
+A full trial also works on the live site (run `39fc83bc`).
+
+Session 4 (2026-12-31, branch `session-4-interface-spec`): `spec/interface.md`, text only. It fixes the user flow,
+the order on the page, the waiting and failed states, and the server functions that the pages need.
+Next: session 5 in `docs/build-plan.md`, the pages.
 Update this section at the end of every session.
