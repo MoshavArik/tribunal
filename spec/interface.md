@@ -1,7 +1,7 @@
 # Interface specification
 
-Version 0.2, in progress: sections 1 and 2 are written. It says what a visitor can do, what the page shows and in
-which order, and what happens when a step fails.
+Version 0.3. It says what a visitor can do, what the page shows and in which order, and what it shows while a trial is
+slow, has failed or does not exist yet.
 How a trial runs on the server is in `spec/protocol.md`; this file only refers to it.
 
 ## 1. User flow
@@ -102,3 +102,67 @@ opens the rest on request.
 - **UI-10** The numbers are those of `budget.json`. The page calculates nothing.
 - **UI-11** A number that the router did not report is shown as "not reported", never as 0. A cost of 0 is shown as 0.
 - **UI-12** An agent with more than one attempt shows how many, and its tokens cover all of them.
+
+## 3. Waiting, failed and empty states
+
+In the first 2 complete trials one answer took between 70 and 263 seconds, and a whole trial 7 to 8 minutes. An agent
+whose first answer has a wrong format takes about twice as long. The page must make this wait clear and calm.
+
+### 3.1 State of an agent
+
+| State | When | What the page shows |
+|---|---|---|
+| Waiting | Its step has not begun | "Waiting". For a judge: "Waits for all 4 arguments" |
+| Working | A call is stored and not finished | "Working", and the time since it started |
+| Working again | The first answer was rejected | "Working, second try", and why the first answer was rejected |
+| Done | An answer is stored | "Done", and how long it took |
+| Failed | The call failed, or both answers had a wrong format | "Failed", and the stored reason |
+| Did not start | No call is stored 1 minute after the page asked for it | "Did not start" |
+| Stopped answering | The call is still open after 16 minutes, longer than the server lets it live | "Stopped answering" |
+
+### 3.2 State of a trial
+
+| State | When | What the page shows |
+|---|---|---|
+| Running | At least one agent is working, or the next step began less than 1 minute ago | The 7 agents in 2 groups, advocates and judges, each with its state |
+| Interrupted | Not closed, and for 1 minute no agent has been working | "This trial was interrupted", the states so far, and "Continue this trial" |
+| Incomplete | Closed, and at least one agent has no answer | The failed agents first, with their reasons, then everything that was stored, and "Continue this trial" |
+| Complete | Closed with 4 arguments and 3 rulings | The page of section 2 |
+
+### 3.3 Rules for the wait
+
+- **ST-1** The page says before the start, and again during the wait, that a trial takes about 8 minutes.
+- **ST-2** No percentage, no progress bar and no time left. Nobody knows how long a free model will take, so such a
+  number would be invented. The page shows only what is known: the state of each agent and the time that has passed.
+- **ST-3** The page asks for the states every 10 seconds. It stops when the trial is closed. A reader's page also stops
+  while its tab is hidden; the page that drives the trial does not.
+- **ST-4** The page that drives the trial says that it must stay open. Closing it asks for confirmation.
+- **ST-5** During the wait the visitor can read the charge sheet. Arguments appear when all 4 are stored, and rulings
+  only after the run is closed (UF-8).
+- **ST-6** The server leaves verdicts and rulings out of its answer until the run is closed. Hiding them only on the
+  page would still send them to the browser.
+
+### 3.4 Rules for failures
+
+- **ST-7** Every failure names the agent and gives the reason in plain words. When the free limit is reached, the page
+  says that the trial can be continued later, because trying again at once cannot help.
+- **ST-8** The page never starts a failed agent again by itself. Each request counts against a daily limit, so a person
+  decides.
+- **ST-9** A state is always written in words. Colour or an icon may support the word but never replaces it, and a
+  screen reader is told when a state changes.
+
+### 3.5 Empty states
+
+- **ST-10** While data is loading, the page shows the case and the question at once, and "Loading" where the trial will
+  stand. It never shows an example trial or an example verdict.
+- **ST-11** Without any complete trial the page says "No trial has been completed yet" and shows the charge sheet and
+  the start form.
+
+## 4. What the page needs from the server
+
+Two public functions that only read. They are built in session 5, with tests first.
+
+- **Read a trial.** Input: a run ID, or none for the newest complete trial. Returns the state of the run and of each
+  agent. After closing it also returns the protocol and the budget.
+- It never returns a stored input, a rejected answer, a key or the passcode.
+- **Read the charge sheet.** Returns `spec/charge-sheet.json`, unchanged.
