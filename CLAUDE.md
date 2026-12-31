@@ -71,6 +71,6 @@ budget with no model call, `npm run export-run` writes `runs/<id>/`. The 7 run g
 A full trial also works on the live site (run `39fc83bc`).
 
 Session 4 (2026-12-31, branch `session-4-interface-spec`): `spec/interface.md`, text only. It fixes the user flow,
-the order on the page, the waiting and failed states, and the 2 read functions that the pages need.
+the order on the page, the waiting and failed states, and the server functions that the pages need.
 Next: session 5 in `docs/build-plan.md`, the pages.
 Update this section at the end of every session.

@@ -1,6 +1,6 @@
 # Interface specification
 
-Version 0.3. It says what a visitor can do, what the page shows and in which order, and what it shows while a trial is
+Version 0.4. It says what a visitor can do, what the page shows and in which order, and what it shows while a trial is
 slow, has failed or does not exist yet.
 How a trial runs on the server is in `spec/protocol.md`; this file only refers to it.
 
@@ -38,11 +38,12 @@ start a trial or continue one.
 
 | What happens | What the visitor sees | What can be done |
 |---|---|---|
-| The passcode is wrong | "Wrong passcode" next to the field. No run was opened. | Type it again |
+| The passcode is wrong, when starting or continuing | "Wrong passcode" next to the field. No run was opened or continued, and no agent was called. | Type it again |
 | The run cannot be opened (server or database) | "The trial could not be started", with the reason the server gives | Press the button again |
 | An advocate fails | Its name and the reason. The other advocates finish. The judges do not start, and the run closes as incomplete. | Continue the trial |
 | A judge fails | Its name and the reason, in its own column. The other rulings are shown. The run closes as incomplete. | Continue the trial |
-| An agent was asked to start, but no call is stored after 1 minute | "Did not start" for that agent. `run-agent` answers 202 before it checks anything, so the page cannot learn the reason. | Continue the trial |
+| An agent was asked to start, but no new call is stored after 3 minutes | "Did not start" for that agent. `run-agent` answers 202 before it checks anything, so the page cannot learn the reason. When no other agent is working, the run closes as incomplete. | Continue the trial |
+| The run cannot be closed (server or database) | "All agents have finished, but the trial could not be closed", with the reason the server gives. The page tries 3 times first. | Continue the trial, which then only closes it and calls no model |
 | The page that runs the trial is closed | Agents already called finish on the server. The next step does not begin, and the address says the trial was interrupted. | Continue the trial |
 | The page loses its connection | "No connection, trying again". The last known states stay on the page. | Nothing: the page keeps trying |
 | The run ID in the address is wrong or unknown | "There is no trial with this address", with a link to the newest complete trial | Follow the link |
@@ -51,9 +52,11 @@ start a trial or continue one.
 ### 1.4 Continuing a trial
 
 - **UF-9** An incomplete or interrupted trial shows "Continue this trial" in place of "Start a trial". It asks for the
-  passcode.
+  passcode. The page first sends it to `continue-run` (section 4), which answers at once, so a wrong passcode is
+  reported before any agent is called.
 - **UF-10** Continuing calls only the agents without a stored answer, then goes on from that step: judges if they are
-  still missing, then close. Finished arguments and rulings are never asked for again.
+  still missing, then close. Finished arguments and rulings are never asked for again. A continued trial is running
+  again, so rulings that were already shown are held back until it is closed (UF-8).
 - **UF-11** A failed agent is never filled in with invented text, and a failed judge's column is never hidden.
 
 ## 2. What the page shows
@@ -108,34 +111,44 @@ opens the rest on request.
 In the first 2 complete trials one answer took between 70 and 263 seconds, and a whole trial 7 to 8 minutes. An agent
 whose first answer has a wrong format takes about twice as long. The page must make this wait clear and calm.
 
+Every state is worked out from times in the database, so the page that drives the trial and a reader's page show the
+same (UF-7). An agent's **step opens** when the run is opened or continued; for a judge, when the last of the 4
+arguments is stored, if that is later.
+
 ### 3.1 State of an agent
 
 | State | When | What the page shows |
 |---|---|---|
-| Waiting | Its step has not begun | "Waiting". For a judge: "Waits for all 4 arguments" |
+| Waiting | Its step has not opened, or opened less than 3 minutes ago, and no call was started since | "Waiting". For a judge: "Waits for all 4 arguments" |
 | Working | A call is stored and not finished | "Working", and the time since it started |
 | Working again | The first answer was rejected | "Working, second try", and why the first answer was rejected |
 | Done | An answer is stored | "Done", and how long it took |
 | Failed | The call failed, or both answers had a wrong format | "Failed", and the stored reason |
-| Did not start | No call is stored 1 minute after the page asked for it | "Did not start" |
+| Did not start | Its step opened more than 3 minutes ago, it has no answer, and no call was started since. A failure from before the trial was continued does not count as a new one | "Did not start" |
 | Stopped answering | The call is still open after 16 minutes, longer than the server lets it live | "Stopped answering" |
 
 ### 3.2 State of a trial
 
+The first row that fits is the state. **Activity** is the last time the run was opened or continued, or a call started
+or finished.
+
 | State | When | What the page shows |
 |---|---|---|
-| Running | At least one agent is working, or the next step began less than 1 minute ago | The 7 agents in 2 groups, advocates and judges, each with its state |
-| Interrupted | Not closed, and for 1 minute no agent has been working | "This trial was interrupted", the states so far, and "Continue this trial" |
+| Running | Not closed, and an agent is working or the last activity was less than 3 minutes ago | The 7 agents in 2 groups, advocates and judges, each with its state |
+| Interrupted | Not closed, no agent is working, and the last activity was more than 3 minutes ago | "This trial was interrupted", the states so far, and "Continue this trial" |
 | Incomplete | Closed, and at least one agent has no answer | The failed agents first, with their reasons, then everything that was stored, and "Continue this trial" |
 | Complete | Closed with 4 arguments and 3 rulings | The page of section 2 |
+
+The limit is 3 minutes, because a browser slows the timers of a hidden tab to about one a minute. A shorter limit would
+call a healthy trial interrupted while its page is in the background.
 
 ### 3.3 Rules for the wait
 
 - **ST-1** The page says before the start, and again during the wait, that a trial takes about 8 minutes.
 - **ST-2** No percentage, no progress bar and no time left. Nobody knows how long a free model will take, so such a
   number would be invented. The page shows only what is known: the state of each agent and the time that has passed.
-- **ST-3** The page asks for the states every 10 seconds. It stops when the trial is closed. A reader's page also stops
-  while its tab is hidden; the page that drives the trial does not.
+- **ST-3** The page asks for the states every 10 seconds, and at once when its tab becomes visible again. It stops when
+  the trial is closed. A reader's page also stops while its tab is hidden; the page that drives the trial does not.
 - **ST-4** The page that drives the trial says that it must stay open. Closing it asks for confirmation.
 - **ST-5** During the wait the visitor can read the charge sheet. Arguments appear when all 4 are stored, and rulings
   only after the run is closed (UF-8).
@@ -160,9 +173,19 @@ whose first answer has a wrong format takes about twice as long. The page must m
 
 ## 4. What the page needs from the server
 
-Two public functions that only read. They are built in session 5, with tests first.
+Built in session 5, with tests first.
+
+**Public, only read**
 
 - **Read a trial.** Input: a run ID, or none for the newest complete trial. Returns the state of the run and of each
-  agent. After closing it also returns the protocol and the budget.
-- It never returns a stored input, a rejected answer, a key or the passcode.
+  agent with its times. Once all 4 arguments are stored it also returns their sections. Once the run is closed it also
+  returns the protocol and the budget.
+- It never returns a judge's output before the run is closed, a stored input, a rejected answer, a key or the passcode.
 - **Read the charge sheet.** Returns `spec/charge-sheet.json`, unchanged.
+
+**With the passcode**
+
+- **`continue-run`.** Input: the ID of a run that is not complete. Answers at once: 401 for a wrong passcode, a refusal
+  for a complete run or while an agent is working. Otherwise it sets the run back to running, stores the time, and
+  removes the protocol and budget of the earlier closing, because they no longer describe the run. The stored calls stay
+  untouched. It needs one new column for the time.

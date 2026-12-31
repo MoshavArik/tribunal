@@ -78,5 +78,7 @@ failed, and which commit holds it. Written at the time of the work.
   failed states. I committed after each part.
 - Decisions: the newest complete trial opens first; verdicts appear together after the trial closes; no red or
   green; no progress bar, because one answer took anywhere from 70 to 263 seconds.
+- Code review: 7 findings, all fixed in the text. Most came from "Continue this trial", which did not say how the
+  server reopens a trial. Session 5 needs one more function for it, `continue-run`.
 - Not verified: resuming a failed agent against the real database.
 - Next: session 5, the page.
